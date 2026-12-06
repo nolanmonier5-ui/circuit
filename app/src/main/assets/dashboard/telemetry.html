@@ -77,6 +77,7 @@ Source-available under the PolyForm Noncommercial License 1.0.0 with Additional 
       <div class="ce-glabel">Vitesse quand je bride</div>
       <div class="ce-chips" id="ce-lock"></div>
     </div>
+    <div class="ce-hint" id="ce-hint47" style="display:none">47 km/h : choisis-le <b>à l'arrêt</b>, puis accélère doucement. Si la trottinette bride vers 20 km/h, repasse à 40.</div>
     <div class="ce-stats">
       <div><b id="ce-soc">--</b><span>Batterie</span></div>
       <div><b id="ce-temp">--</b><span>Temp.</span></div>
@@ -3681,7 +3682,7 @@ function naveeDrosselCaps(name) {
   if (!name) return null;
   if (naveeIsXT(name)) return { open: [22, 25, 27, 30, 35, 40, 45], lock: [15, 18, 20, 22, 25] };
   if (/^(ST3|GT3)/.test(name)) return { open: [22, 25, 27, 30, 35, 40], lock: [22, 25] };
-  if (/^GT5/.test(name)) return { open: [22, 25, 27, 30, 35, 40], lock: [20, 22, 25] };
+  if (/^GT5/.test(name)) return { open: [22, 25, 27, 30, 35, 40, 47], lock: [20, 22, 25] };   // Circuit Edition: 47 request added; the controller still clamps to its own ceiling if it will not grant it
   // G5 / G5 Pro / G5 Max (NOT GT5): switchable only with BOTH flashed - the controller patch raises the
   // ride-gear ceiling to 40 and the patched "5057" meter forwards the live 0x6E value as drive-frame byte10
   // (controller caps = min(40, byte10*20.89)), so the app selects 22..40 live. Experimental, HW-unconfirmed.
@@ -7723,7 +7724,7 @@ if (document.readyState === 'loading') {
    sister UT5 meter (field-confirmed fallback to ~20 km/h), so 50 is never sent live.
    50 km/h exists only as a PERMANENT controller patch, which ignores the meter - the switch is then locked out. */
 (function () {
-  const OPEN = [25, 27, 30, 35, 40], LOCK = [20, 22, 25];
+  const OPEN = [25, 27, 30, 35, 40, 47], LOCK = [20, 22, 25], PERM = [30, 35, 40, 50];   // controller 0.0.1.6 variants (45 does not exist in this build)
   const $ = id => document.getElementById(id);
   function g(k, d) { try { const v = parseInt(storage.get(k) || '', 10); return isNaN(v) ? d : v; } catch (e) { return d; } }
   function s(k, v) { try { storage.set(k, String(v)); } catch (e) {} }
@@ -7756,6 +7757,7 @@ if (document.readyState === 'loading') {
     const live = (function () { try { return liveRaw(); } catch (e) { return {}; } })();
     tg.style.display = (m === 'stock' || m === 'other') ? 'none' : '';
     const busy = !!ex || $('ce-sheet').style.display === '';
+    $('ce-hint47').style.display = (m === 'switch' && openV() === 47) ? '' : 'none';
     pb.style.display = (m === 'stock' && !busy) ? '' : 'none';
     md.style.display = m === 'switch' ? '' : 'none';
     tg.disabled = m !== 'switch';
@@ -7765,7 +7767,7 @@ if (document.readyState === 'loading') {
     if (m === 'off') { st = 'Connecte ta trottinette'; sub = "Appuie sur l'icône Bluetooth en haut à droite."; }
     else if (m === 'other') { st = 'Modèle non pris en charge'; sub = 'Circuit Edition fonctionne uniquement avec la NAVEE GT5 Max.'; }
     else if (m === 'stock') { st = "D'origine (25 km/h)"; sub = 'Un seul bouton à appuyer, une seule fois. Ensuite tu brides / débrides ici quand tu veux.'; sp = 25; }
-    else if (m === 'perm') { st = 'Débridage permanent'; sub = 'Le contrôleur est patché à vitesse fixe : il ignore le bouton. Pour retrouver le bouton, reflashe le contrôleur d\'origine.'; }
+    else if (m === 'perm') { st = 'Débridage permanent'; sub = 'Contrôleur patché à vitesse fixe : le bouton Bridée / Débridée est désactivé. Pour le retrouver, reflashe le contrôleur d\'origine (fichier dans Téléchargements).'; }
     else { st = on ? 'Débridée' : 'Bridée'; sub = on ? 'Retour au bridage en un clic.' : 'Au redémarrage, la trottinette repart toujours bridée.'; sp = on ? openV() : lockV(); }
     $('ce-state').textContent = st; $('ce-sub').textContent = sub; $('ce-speed').textContent = sp;
     const soc = Number(live.soc), tmp = Number(live.temp);
@@ -7798,7 +7800,8 @@ if (document.readyState === 'loading') {
     $('ce-retry').style.display = phase === 'fail' ? '' : 'none';
     if (phase === 'done') $('ce-bar-f').style.width = '100%';
   }
-  function exStart() {
+  function exStart(kind) {
+    kind = kind === 'bldc' ? 'bldc' : 'meter';
     try {
       if (fwState.running || fwState.downloading) return;
       if (typeof LB === 'undefined' || !LB.fwDownloadPatch) { exShow('fail', 'Impossible ici', "Ça ne marche que dans l'app Android."); return; }
@@ -7807,14 +7810,17 @@ if (document.readyState === 'loading') {
       if (det.state === 'variants' && det.ids && det.ids.length) det = fwModelEntry(det.ids[0]);   // meter image is identical on 8501/8502
       if (!det || det.state !== 'ok' || !det.meter || !/GT5 Max/.test(det.name || '')) { exShow('fail', 'Modèle non reconnu', 'Reconnecte la trottinette et réessaie.'); return; }
       fwState.model = det;
-      fwState.selected = ['drossel', 'beep-overspeed'];
-      fwState.variant = null; fwState.current = null;
-      const comps = [{ kind: 'meter', url: det.meter.url, name: fwReadableName(det, 'meter', det.meter.vn) }];
+      fwState.current = null;
+      let comps;
+      {
+        fwState.selected = ['drossel', 'beep-overspeed']; fwState.variant = null;
+        comps = [{ kind: 'meter', url: det.meter.url, name: fwReadableName(det, 'meter', det.meter.vn) }];
+      }
       fwState.lastComps = comps.slice(); fwState.resumePending = [];
       fwState.staged = { meter: null, bldc: null }; fwState.producedBldc = null;
       fwState.raw = false; fwState.experimental = false;
       fwState.pendingDownloads = comps.slice(); fwState.downloading = true;
-      ceExpress = true; ex = { phase: 'prep', t0: Date.now() };
+      ceExpress = true; ex = { phase: 'prep', t0: Date.now(), kind: kind };
       exShow('prep', 'Téléchargement et patch…', "Ne touche à rien, garde l'app ouverte.");
       $('ce-bar-f').style.width = '3%';
       fwDownloadNext();
@@ -7855,7 +7861,7 @@ if (document.readyState === 'loading') {
     $('ce-toggle').addEventListener('click', toggle);
     $('ce-patch').addEventListener('click', () => { $('ce-sheet').style.display = ''; $('ce-patch').style.display = 'none'; });
     $('ce-no').addEventListener('click', () => { $('ce-sheet').style.display = 'none'; render(); });
-    $('ce-go').addEventListener('click', exStart);
+    $('ce-go').addEventListener('click', () => exStart('meter'));
     $('ce-retry').addEventListener('click', () => { ex = null; $('ce-prog').style.display = 'none'; $('ce-sheet').style.display = ''; });
     setInterval(exTick, 500);
     renderChips(); render(); setInterval(render, 1000);
