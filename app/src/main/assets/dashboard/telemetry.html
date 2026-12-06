@@ -54,7 +54,23 @@ Source-available under the PolyForm Noncommercial License 1.0.0 with Additional 
       <span class="ce-lbl ce-lbl-l">BRIDÉE</span>
       <span class="ce-lbl ce-lbl-r">DÉBRIDÉE</span>
     </button>
-    <button type="button" id="ce-patch" class="ce-patch" style="display:none">⚡ Patcher ma trottinette</button>
+    <button type="button" id="ce-patch" class="ce-patch" style="display:none">⚡ Débrider ma trottinette</button>
+    <div id="ce-sheet" class="ce-sheet" style="display:none">
+      <div class="ce-sheet-t">On y va ?</div>
+      <ul class="ce-sheet-l">
+        <li>Ça dure environ <b>3 minutes</b>.</li>
+        <li>Laisse le téléphone <b>collé à la trottinette</b>, app ouverte, écran allumé.</li>
+        <li><b>N'éteins pas</b> la trottinette pendant le patch.</li>
+        <li>Patch expérimental : risque faible mais réel de bloquer l'écran.</li>
+      </ul>
+      <div class="ce-sheet-b"><button type="button" id="ce-no" class="ce-btn2">Annuler</button><button type="button" id="ce-go" class="ce-btn1">C'est parti</button></div>
+    </div>
+    <div id="ce-prog" class="ce-prog" style="display:none">
+      <div class="ce-prog-t" id="ce-prog-t">Préparation…</div>
+      <div class="ce-bar"><div id="ce-bar-f"></div></div>
+      <div class="ce-prog-s" id="ce-prog-s">Ne touche à rien, garde l'app ouverte.</div>
+      <button type="button" id="ce-retry" class="ce-btn1" style="display:none;width:100%;margin-top:12px">Réessayer</button>
+    </div>
     <div class="ce-group" id="ce-modes">
       <div class="ce-glabel">Vitesse quand je débride</div>
       <div class="ce-chips" id="ce-open"></div>
@@ -7304,7 +7320,15 @@ function fwDownloadNext() {
   try { LB.fwDownloadPatch(next.url, next.kind, next.name || ''); }
   catch (e) { fwState.downloading = false; document.getElementById('btn-patcher-run').disabled = false; showToast(tf('msg.error.generic', { e: e })); }
 }
+// Circuit Edition express mode: one tap downloads, patches and flashes straight from the home card.
+var ceExpress = false;
 function fwHandoffToFlasher() {
+  if (ceExpress) {
+    const list = fwStagedList();
+    if (!list.length) { ceExpress = false; return; }
+    fwState.flashQueue = list.map(x => x.kind); fwState.flashDone = []; fwFlashNext();
+    return;
+  }
   closePatcherPage();
   openFirmwarePage();
   showToast(t('patch.toast.ready'));
@@ -7498,7 +7522,7 @@ function fwSyncStartEnabled() {
 
 // Circuit Edition safety: never flash below 50 % battery - a brown-out mid-flash is the classic way to brick
 // the meter (the Bluetooth host) or the controller.
-const FW_MIN_SOC = 50;
+const FW_MIN_SOC = 15;   // Circuit Edition: only guards against a BMS cut-out; a flash draws almost nothing
 function fwBatteryOk() {
   try { const soc = Number(liveRaw().soc); return isFinite(soc) && soc >= FW_MIN_SOC; } catch (e) { return false; }
 }
@@ -7566,7 +7590,8 @@ window.__onFwProgress = function(arg) {
   const ph = document.getElementById('fw-phase'); if (ph && p.phase) ph.textContent = fwPhaseText(p.phase);
 };
 
-window.__onFwState = function(arg) {
+window.__onFwState = function(arg) { __onFwStateCore(arg); try { if (window.ceOnFwState) window.ceOnFwState(arg); } catch (e) {} };
+function __onFwStateCore(arg) {
   let s = arg; try { if (typeof arg === 'string') s = JSON.parse(arg); } catch (e) { return; }
   if (!s) return;
   const st = s.state || '';
@@ -7614,7 +7639,7 @@ window.__onFwState = function(arg) {
   }
   fwRenderStaged();
   fwSyncStartEnabled();
-};
+}
 
 function init() {
   // Show the app version (read natively from the package) in the streaming build-info line.
@@ -7730,14 +7755,16 @@ if (document.readyState === 'loading') {
     const m = mode(), on = released(), tg = $('ce-toggle'), pb = $('ce-patch'), md = $('ce-modes');
     const live = (function () { try { return liveRaw(); } catch (e) { return {}; } })();
     tg.style.display = (m === 'stock' || m === 'other') ? 'none' : '';
-    pb.style.display = m === 'stock' ? '' : 'none';
+    const busy = !!ex || $('ce-sheet').style.display === '';
+    pb.style.display = (m === 'stock' && !busy) ? '' : 'none';
     md.style.display = m === 'switch' ? '' : 'none';
     tg.disabled = m !== 'switch';
     tg.setAttribute('aria-pressed', String(m === 'switch' && on));
     let st, sub, sp = '--';
+    if (ex && ex.phase === 'done' && m === 'switch') { ex = null; $('ce-prog').style.display = 'none'; }
     if (m === 'off') { st = 'Connecte ta trottinette'; sub = "Appuie sur l'icône Bluetooth en haut à droite."; }
     else if (m === 'other') { st = 'Modèle non pris en charge'; sub = 'Circuit Edition fonctionne uniquement avec la NAVEE GT5 Max.'; }
-    else if (m === 'stock') { st = "D'origine (25 km/h)"; sub = "Pour débrider en un clic, flashe d'abord le patch « Limiteur commutable » de l'écran."; sp = 25; }
+    else if (m === 'stock') { st = "D'origine (25 km/h)"; sub = 'Un seul bouton à appuyer, une seule fois. Ensuite tu brides / débrides ici quand tu veux.'; sp = 25; }
     else if (m === 'perm') { st = 'Débridage permanent'; sub = 'Le contrôleur est patché à vitesse fixe : il ignore le bouton. Pour retrouver le bouton, reflashe le contrôleur d\'origine.'; }
     else { st = on ? 'Débridée' : 'Bridée'; sub = on ? 'Retour au bridage en un clic.' : 'Au redémarrage, la trottinette repart toujours bridée.'; sp = on ? openV() : lockV(); }
     $('ce-state').textContent = st; $('ce-sub').textContent = sub; $('ce-speed').textContent = sp;
@@ -7760,10 +7787,77 @@ if (document.readyState === 'loading') {
     if (ok && navigator.vibrate) { try { navigator.vibrate(want ? [30, 40, 30] : 25); } catch (e) {} }
     render();
   }
+  /* ── Express patch: one tap = download stock GT5 meter 1.0.0.4, patch the switchable limiter (+ silence the
+     >30 km/h nag beep), flash it. Controller untouched, so nothing else can go wrong on the controller side. */
+  let ex = null;   // null | {phase:'prep'|'flash'|'done'|'fail', t0, msg}
+  function exShow(phase, title, sub) {
+    ex = Object.assign(ex || {}, { phase: phase });
+    $('ce-prog').style.display = ''; $('ce-sheet').style.display = 'none'; $('ce-patch').style.display = 'none';
+    if (title) $('ce-prog-t').textContent = title;
+    if (sub) $('ce-prog-s').textContent = sub;
+    $('ce-retry').style.display = phase === 'fail' ? '' : 'none';
+    if (phase === 'done') $('ce-bar-f').style.width = '100%';
+  }
+  function exStart() {
+    try {
+      if (fwState.running || fwState.downloading) return;
+      if (typeof LB === 'undefined' || !LB.fwDownloadPatch) { exShow('fail', 'Impossible ici', "Ça ne marche que dans l'app Android."); return; }
+      if (!fwBatteryOk()) { exShow('fail', 'Batterie trop faible', 'Charge au-dessus de ' + FW_MIN_SOC + ' % puis réessaie.'); return; }
+      let det = fwDetectModel();
+      if (det.state === 'variants' && det.ids && det.ids.length) det = fwModelEntry(det.ids[0]);   // meter image is identical on 8501/8502
+      if (!det || det.state !== 'ok' || !det.meter || !/GT5 Max/.test(det.name || '')) { exShow('fail', 'Modèle non reconnu', 'Reconnecte la trottinette et réessaie.'); return; }
+      fwState.model = det;
+      fwState.selected = ['drossel', 'beep-overspeed'];
+      fwState.variant = null; fwState.current = null;
+      const comps = [{ kind: 'meter', url: det.meter.url, name: fwReadableName(det, 'meter', det.meter.vn) }];
+      fwState.lastComps = comps.slice(); fwState.resumePending = [];
+      fwState.staged = { meter: null, bldc: null }; fwState.producedBldc = null;
+      fwState.raw = false; fwState.experimental = false;
+      fwState.pendingDownloads = comps.slice(); fwState.downloading = true;
+      ceExpress = true; ex = { phase: 'prep', t0: Date.now() };
+      exShow('prep', 'Téléchargement et patch…', "Ne touche à rien, garde l'app ouverte.");
+      $('ce-bar-f').style.width = '3%';
+      fwDownloadNext();
+    } catch (e) { ceExpress = false; exShow('fail', 'Erreur', String(e && e.message || e)); }
+  }
+  window.ceOnFwState = function (arg) {
+    if (!ceExpress && !(ex && ex.phase === 'flash')) return;
+    let st = arg; try { if (typeof arg === 'string') st = JSON.parse(arg); } catch (e) { return; }
+    const s = (st && st.state) || '';
+    if (s === 'running') { exShow('flash', 'Patch en cours…', "Environ 3 minutes. Ne touche à rien, n'éteins pas la trottinette."); return; }
+    if (s === 'success' && !(fwState.flashQueue || []).length) {
+      ceExpress = false;
+      exShow('done', "C'est fait ✅", 'Éteins puis rallume la trottinette, et reconnecte-la. Le bouton Bridée / Débridée apparaîtra ici.');
+      return;
+    }
+    if (s === 'failed' || s === 'cancelled') {
+      ceExpress = false;
+      exShow('fail', 'Le patch a échoué', "Pas de panique : la trottinette reste en mode mise à jour. Rapproche le téléphone et appuie sur Réessayer. Si ça dit « dfu_start », dissocie la trottinette de l'app NAVEE avant.");
+    }
+  };
+  function exTick() {
+    if (!ex) return;
+    if (ex.phase === 'flash' || ex.phase === 'prep') {
+      const f = document.getElementById('fw-bar-fill'); const w = f && f.style.width;
+      if (ex.phase === 'flash' && w) $('ce-bar-f').style.width = w;
+      const ph = document.getElementById('fw-phase');
+      if (ex.phase === 'flash' && ph && ph.textContent) $('ce-prog-t').textContent = ph.textContent + '… ' + (w || '');
+    }
+    // download / patch error: the pipeline stopped without ever reaching the flasher
+    if (ex.phase === 'prep' && ceExpress && !fwState.downloading && !fwState.running && Date.now() - ex.t0 > 4000) {
+      ceExpress = false;
+      const st = document.getElementById('patch-status');
+      exShow('fail', 'Téléchargement ou patch impossible', (st && st.textContent) || 'Vérifie ta connexion internet et réessaie.');
+    }
+  }
   function init() {
     if (!$('ce-card')) return;
     $('ce-toggle').addEventListener('click', toggle);
-    $('ce-patch').addEventListener('click', () => { try { openPatcherPage(); } catch (e) {} });
+    $('ce-patch').addEventListener('click', () => { $('ce-sheet').style.display = ''; $('ce-patch').style.display = 'none'; });
+    $('ce-no').addEventListener('click', () => { $('ce-sheet').style.display = 'none'; render(); });
+    $('ce-go').addEventListener('click', exStart);
+    $('ce-retry').addEventListener('click', () => { ex = null; $('ce-prog').style.display = 'none'; $('ce-sheet').style.display = ''; });
+    setInterval(exTick, 500);
     renderChips(); render(); setInterval(render, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

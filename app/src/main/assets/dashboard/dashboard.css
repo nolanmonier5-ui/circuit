@@ -1445,3 +1445,14 @@ html[data-theme="light"] .ce-stats div{background:rgba(0,0,0,.04)}
 .ce-stats span{font-size:11px;opacity:.6}
 .ce-stats .warn{color:#ff8a3d}
 .ce-note{font-size:11px;opacity:.5;margin-top:12px;line-height:1.4}
+
+.ce-sheet,.ce-prog{margin-top:16px;padding:16px;border-radius:18px;background:rgba(255,255,255,.06)}
+html[data-theme="light"] .ce-sheet,html[data-theme="light"] .ce-prog{background:rgba(0,0,0,.04)}
+.ce-sheet-t,.ce-prog-t{font-size:18px;font-weight:800}
+.ce-sheet-l{margin:10px 0 0;padding-left:18px;font-size:14px;line-height:1.55;opacity:.85}
+.ce-sheet-b{display:flex;gap:10px;margin-top:14px}
+.ce-btn1,.ce-btn2{flex:1;padding:16px;border-radius:14px;border:0;font-size:16px;font-weight:800;cursor:pointer}
+.ce-btn1{background:#E8412C;color:#fff}.ce-btn2{background:transparent;color:inherit;border:1.5px solid rgba(127,127,127,.35)}
+.ce-bar{height:12px;border-radius:6px;background:rgba(127,127,127,.25);margin-top:12px;overflow:hidden}
+#ce-bar-f{height:100%;width:0;background:#E8412C;transition:width .4s}
+.ce-prog-s{font-size:13px;opacity:.7;margin-top:10px;line-height:1.4}
