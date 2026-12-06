@@ -1,0 +1,1447 @@
+/* Dashboard styling. Kept out of the document so the page can run under a
+   content security policy that allows styles from the app's own origin only. */
+/* ── Design Tokens ─────────────────────────────────────────── */
+:root {
+  --bg:       #0A0C10;
+  --card:     #111420;
+  --border:   #1C2035;
+  --text:     #E4EDF6;
+  --label:    #C6D2E2;
+  --value:    #BCEB39;
+  --ble:      #B8F020;
+  --gps:      #3DB8FF;
+  --good:     #1EE89A;
+  --btnfill:  #B8F020;
+  --warn:     #FFAA18;
+  --danger:   #FF5050;
+  --topbar-h: 52px;
+  --radius:   12px;
+  --gap:      10px;
+  /* Status-bar inset is applied NATIVELY (UiChrome pads the content view below the status
+     bar and consumes the window insets), so the WebView must NOT add it again - keep this 0
+     to avoid a doubled "huge bar" above the title bar. Kept as a token for inner offsets. */
+  --sat:      0px;
+
+  /* Type scale - the exact px sizes used across the UI, as reusable tokens. The big display
+     numbers (speed drums, hero, motor tiles) keep their own clamp() sizes and are not part of
+     this scale. Theme-independent, so defined here only. */
+  --fs-2xs:  10px;
+  --fs-xs:   11px;
+  --fs-sm:   12px;
+  --fs-md:   13px;
+  --fs-base: 14px;
+  --fs-lg:   15px;
+  --fs-xl:   16px;
+  --fs-2xl:  20px;
+  /* Font weights (500 medium, 600 semibold, 700 bold, 800 heavy) */
+  --fw-medium:   500;
+  --fw-semibold: 600;
+  --fw-bold:     700;
+  --fw-heavy:    800;
+}
+[data-theme="light"] {
+  --bg:     #E8EDF5;
+  --card:   #FFFFFF;
+  --border: #CDD5E4;
+  --text:   #0A0D18;
+  --label:  #0A0D18;
+  --value:  #2FEBA2;
+  --ble:    #2A6A00;
+  --gps:    #005AA0;
+  --good:   #2FEBA2;
+  --btnfill: #2FEBA2;
+  --warn:   #A05800;
+  --danger: #CC2020;
+}
+
+/* ── Reset / Base ──────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* User background image (set per theme in the Theme Manager). A fixed full-viewport layer behind the
+   whole dashboard; when active it replaces the theme's own background (its weave svg + clear-coat). */
+#lb-user-bg { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-size: cover; background-position: center; background-repeat: no-repeat; }
+body.has-user-bg #lb-user-bg { display: block; }
+/* Let the fixed #lb-user-bg layer show through: body + the scroller must not paint their own
+   background over it, and the theme's own background (weave svg + clear-coat) is hidden. */
+body.has-user-bg, body.has-user-bg #scroller { background-color: transparent !important; }
+body.has-user-bg #scroller .lb-surface > svg,
+body.has-user-bg #scroller .lb-surface::after { display: none !important; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  font-size: var(--fs-base); -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+
+/* ── Layout Shell ──────────────────────────────────────────── */
+#app {
+  display: flex; flex-direction: column;
+  width: 100%; height: 100%;
+  max-width: 430px; margin: 0 auto;
+  position: relative;
+}
+
+/* ── Topbar ────────────────────────────────────────────────── */
+#topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  /* The status-bar inset is applied NATIVELY (UiChrome pads android.R.id.content below
+     the status bar). The title bar must NOT add another status-bar height or the two
+     would stack into an excess band. So the bar is exactly --topbar-h tall with no top
+     padding -> exactly ONE status-bar height total above it. */
+  height: var(--topbar-h); padding: 0 8px;
+  background: var(--card); border-bottom: 1px solid var(--border);
+  flex-shrink: 0; position: relative; z-index: 10;
+}
+#topbar .tb-title {
+  font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: .02em;
+  flex: 1 1 auto; min-width: 0; text-align: center; padding: 0 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#topbar .tb-left, #topbar .tb-right {
+  display: flex; align-items: center; gap: 4px;
+}
+/* Right-side icon group (connect / streaming / theme / settings) is PINNED and never
+   shrinks, so all four icons are always fully on screen on any phone width. The 4px
+   margin nudges the group slightly off the screen edge. */
+#topbar .tb-right { flex: 0 0 auto; margin-right: 4px; }
+/* Logo side shrinks instead: it takes only the width left over after the icons and
+   scales the logo down to fit (see .tb-logo max-width:100% + object-fit), so the
+   icons can never be pushed off-screen by a wide logo. */
+#topbar .tb-left { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.icon-btn {
+  width: 34px; height: 34px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 10px; border: none; background: transparent;
+  color: var(--text); cursor: pointer; font-size: var(--fs-2xl);
+  transition: background .15s;
+}
+.icon-btn:active { background: var(--border); }
+#ble-dot.ble-icon { width: 18px; height: 18px; display: inline-block; vertical-align: middle; pointer-events: none; }
+#ble-dot .bt-path { fill: var(--danger); transition: fill .2s; }
+#ble-dot.connected .bt-path { fill: var(--good); }
+
+/* ── Scroll Container ──────────────────────────────────────── */
+#scroller {
+  flex: 1 1 auto; min-height: 0;      /* min-height:0 -> container scrolls instead of growing */
+  overflow-y: auto; overflow-x: hidden;
+  padding: var(--gap);
+  padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px) + 12px);
+  display: flex; flex-direction: column; gap: var(--gap);
+  -webkit-overflow-scrolling: touch;
+}
+/* children must NOT shrink - otherwise the flex column squashes instead of scrolling */
+#scroller > * { flex-shrink: 0; }
+#scroller::-webkit-scrollbar { display: none; }
+
+/* ── First-screen fold ─────────────────────────────────────── */
+/* The fold holds the live values a rider reads while moving, and fitFold() scales it so it
+   fills exactly the visible height. #fold gets its height in px from the script; the inner
+   block is laid out at 100/scale percent width and then scaled from the top-left corner, so
+   the scaled result is exactly one screen wide and never overflows sideways.
+   Without the script the transform stays unset and the block simply renders at natural size,
+   which is the pre-fold behaviour. */
+#fold { overflow: hidden; }
+#fold-inner {
+  display: flex; flex-direction: column; gap: var(--gap);
+  transform-origin: top left; width: 100%;
+}
+#fold-inner > * { flex-shrink: 0; }
+
+/* ── Speed Drums ───────────────────────────────────────────── */
+#speed-row {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+}
+.speed-drum {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px 10px 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+}
+.speed-drum .sd-val {
+  font-size: var(--sz-speed-val, clamp(42px, 13vw, 64px));
+  font-weight: var(--fw-heavy); line-height: 1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.speed-drum.ble-drum .sd-val { color: var(--ble); }
+.speed-drum.gps-drum .sd-val { color: var(--gps); }
+.speed-drum .sd-unit {
+  font-size: var(--sz-speed-lbl, var(--fs-base)); color: var(--label); margin-top: 4px;
+  font-weight: var(--fw-medium); letter-spacing: .04em;
+}
+
+/* ── Hero Metrics ──────────────────────────────────────────── */
+/* Hero cells and motor cells are the same kind of tile row, so they share one grid. */
+#hero-row, #motor-row, #motor-row-2, #motor-row-3, #motor-row-4, #motor-row-5 {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--gap);
+}
+#tele-row {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+}
+.hero-cell {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px 8px 10px;
+  display: flex; flex-direction: column; align-items: center;
+}
+.hero-cell .hc-val {
+  font-size: var(--sz-hero-val, clamp(28px, 9vw, 38px)); font-weight: var(--fw-heavy);
+  line-height: 1; letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+}
+.hero-cell .hc-unit {
+  font-size: var(--sz-hero-lbl, var(--fs-md)); color: var(--label); margin-top: 3px; white-space: nowrap;
+}
+.hero-cell .hc-tag {
+  margin-top: 5px; padding: 2px 7px;
+  border-radius: 5px; font-size: var(--fs-2xs); font-weight: var(--fw-bold);
+  letter-spacing: .06em;
+}
+#soc-val { color: var(--good); }
+#gear-val { color: var(--warn); }
+.gear-tag-eco   { background: #1EE89A22; color: var(--good); }
+.gear-tag-drive { background: #3DB8FF22; color: var(--gps); }
+.gear-tag-sport { background: #FF505022; color: var(--danger); }
+.gear-tag-na    { background: var(--border); color: var(--label); }
+
+/* ── Data Grid ─────────────────────────────────────────────── */
+/* Shared card surface for the flat panels that clip their rows at the corners. */
+#data-grid, #actions-section, #all-values {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.dg-row {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+.dg-row:last-child { border-bottom: none; }
+.dg-cell {
+  padding: 9px 12px; display: flex; align-items: center;
+  justify-content: space-between; gap: 6px;
+}
+.dg-cell:not(:last-child) { border-right: 1px solid var(--border); }
+.dg-label { color: var(--label); font-size: var(--sz-dg-lbl, var(--fs-md)); white-space: nowrap; }
+/* Longer labels (e.g. "Recuperation") may wrap / shrink so the full word stays readable. */
+.dg-label-wide { white-space: normal; font-size: var(--sz-dg-lbl, var(--fs-sm)); line-height: 1.15; }
+.dg-value {
+  font-weight: var(--fw-semibold); font-size: var(--sz-dg-val, var(--fs-lg)); color: var(--value);
+  font-variant-numeric: tabular-nums; text-align: right;
+}
+/* Groups a data-grid label with its inline "?" help button so they stay together on the left. */
+.dg-labwrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+/* ── Routes List ───────────────────────────────────────────── */
+#routes-section {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+}
+.section-hdr {
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  font-size: var(--sz-sec, var(--fs-base)); font-weight: var(--fw-bold); color: var(--label);
+  letter-spacing: .08em; text-transform: uppercase;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+#routes-list { flex: 1; min-height: 0; overflow-y: auto; }
+#routes-list::-webkit-scrollbar { width: 3px; }
+#routes-list::-webkit-scrollbar-thumb { background: var(--border); }
+.route-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  gap: 8px; cursor: pointer;
+}
+.route-item:last-child { border-bottom: none; }
+.route-item:active { background: var(--border); }
+.route-info { flex: 1; min-width: 0; }
+.route-date { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+/* One small muted second line, under a route title and under a settings row label alike.
+   Stays above the spacing utilities so their margin shorthand keeps winning. */
+.route-stats, .settings-row-sublabel { font-size: var(--fs-xs); color: var(--label); margin-top: 2px; }
+.route-gpx-btn {
+  width: auto; padding: 5px 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--gps); font-size: var(--fs-xs); font-weight: var(--fw-semibold); cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.route-gpx-btn:active { background: var(--border); }
+.route-live-badge {
+  padding: 2px 7px; border-radius: 5px;
+  background: #B8F02022; color: var(--ble);
+  font-size: var(--fs-2xs); font-weight: var(--fw-bold); margin-left: 4px;
+}
+.ride-stop-btn {
+  width: 100%; padding: 10px; border: none; border-radius: 8px; cursor: pointer;
+  background: var(--danger); color: #fff;
+  font-size: var(--fs-md); font-weight: var(--fw-bold);
+  -webkit-tap-highlight-color: transparent;
+}
+.ride-stop-btn:active { opacity: .85; }
+.no-routes {
+  padding: 24px; text-align: center; color: var(--label);
+  font-size: var(--fs-md);
+}
+
+/* ── Actions Row ───────────────────────────────────────────── */
+/* #actions-section takes the shared card surface defined with #data-grid. */
+.action-btn-row {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+}
+.del-btn {
+  padding: 10px 4px; border: none; border-right: 1px solid var(--border); border-radius: 0;
+  background: transparent; color: var(--danger); font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold); cursor: pointer; text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.del-btn:last-child { border-right: none; }
+.del-btn:active { background: #FF505015; }
+
+/* ── Settings Sheet ────────────────────────────────────────── */
+/* Settings is a full-page sub-page: shares the #...-page shell + #settings-scroller below. */
+/* App-update banner: shown at the top of the settings when a newer release is on GitHub. */
+#update-banners { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 0; }
+#update-banners:empty { display: none; }
+.update-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ble);
+  background: color-mix(in srgb, var(--ble) 14%, transparent); color: var(--text);
+  font-size: var(--fs-md); line-height: 1.35; cursor: pointer; }
+.update-banner .ub-go { color: var(--ble); font-weight: var(--fw-semibold); white-space: nowrap; }
+.settings-group { padding: 12px 16px; }
+.settings-group-title {
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--label);
+  letter-spacing: .1em; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.settings-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px;
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row-label { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.settings-row-left { flex: 1; }
+
+/* Toggle Switch */
+.toggle-wrap { flex-shrink: 0; }
+.toggle-input { display: none; }
+.toggle-label {
+  display: block; width: 44px; height: 24px; border-radius: 12px;
+  background: var(--border); position: relative; cursor: pointer;
+  transition: background .2s;
+}
+.toggle-label::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; transition: transform .2s;
+}
+.toggle-input:checked + .toggle-label { background: var(--good); }
+.toggle-input:checked + .toggle-label::after { transform: translateX(20px); }
+
+/* Host/Port Inputs */
+.settings-input-row {
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.settings-input-row:last-child { border-bottom: none; }
+.settings-input {
+  flex: 1; padding: 7px 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--text); font-size: var(--fs-md);
+}
+.settings-input:disabled { opacity: .4; }
+.settings-input-label { font-size: var(--fs-xs); color: var(--label); white-space: nowrap; }
+
+/* ── Toast ──────────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+  background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 11px 20px;
+  border-radius: 10px; font-size: var(--fs-md); font-weight: var(--fw-medium);
+  box-shadow: 0 4px 20px rgba(0,0,0,.5); z-index: 200;
+  transition: transform .25s cubic-bezier(.4,0,.2,1);
+  white-space: nowrap; max-width: 90vw;
+  text-overflow: ellipsis; overflow: hidden;
+}
+#toast.show { transform: translateX(-50%) translateY(0); }
+#toast.err { background: var(--danger); color: #fff; }
+
+/* ── Confirm Dialog ─────────────────────────────────────────── */
+#confirm-overlay {
+  position: fixed; inset: 0; z-index: 150;
+  background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+#confirm-overlay.open { opacity: 1; pointer-events: all; }
+#confirm-box {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px;
+  width: min(300px, 88vw); text-align: center;
+}
+#confirm-box h3 { font-size: var(--fs-xl); font-weight: var(--fw-bold); margin-bottom: 8px; }
+#confirm-box p { font-size: var(--fs-md); color: var(--label); margin-bottom: 18px; overflow-wrap: anywhere; white-space: pre-line; }
+#confirm-box #confirm-warn { color: var(--danger); font-weight: var(--fw-heavy); margin-bottom: 14px; line-height: 1.45; }
+#confirm-box .confirm-btns { display: flex; gap: 10px; }
+#confirm-box .confirm-btns button {
+  flex: 1; padding: 12px; border-radius: 9px;
+  border: none; font-size: var(--fs-base); font-weight: var(--fw-bold); cursor: pointer;
+}
+#confirm-ok { background: var(--danger); color: #fff; }
+#confirm-cancel { background: var(--border); color: var(--text); }
+
+/* ── GPS Badge ──────────────────────────────────────────────── */
+.gps-badge {
+  font-size: var(--fs-2xs); padding: 1px 5px; border-radius: 4px;
+  font-weight: var(--fw-bold); margin-left: 4px;
+}
+.gps-badge.fix { background: #3DB8FF22; color: var(--gps); }
+.gps-badge.nofix { background: #FF505018; color: var(--danger); }
+
+/* ── Sub-Header ─────────────────────────────────────────────── */
+.sub-hdr {
+  padding: 4px 2px 2px; border: none; background: none;
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--label);
+  letter-spacing: .09em; text-transform: uppercase;
+}
+
+/* ── Motors ─────────────────────────────────────────────────── */
+/* #tele-row takes the two-column tile grid shared with #hero-row. */
+.tele-cell {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.tc-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--label); letter-spacing: .06em; }
+.tc-main {
+  font-size: clamp(22px, 7vw, 30px); font-weight: var(--fw-heavy); line-height: 1.05;
+  color: var(--value); font-variant-numeric: tabular-nums;
+}
+/* Own line under the value, centred like the title and the value above it. */
+.tc-unit { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--label); }
+
+/* Rider-adjustable tile font sizes (Display settings -> Font sizes). id + class outranks the plain
+   class rule, so each area is independent; the var stays unset until the rider sets a value, so the
+   built-in size (the clamp/token) stays the default. */
+#speed-row .sd-val  { font-size: var(--sz-speed-val, clamp(42px, 13vw, 64px)); }
+#speed-row .sd-unit { font-size: var(--sz-speed-lbl, var(--fs-base)); }
+#speed-row .gps-drum .sd-val  { font-size: var(--sz-gps-val, var(--sz-speed-val, clamp(42px, 13vw, 64px))); }
+#speed-row .gps-drum .sd-unit { font-size: var(--sz-gps-lbl, var(--sz-speed-lbl, var(--fs-base))); }
+#hero-row .hc-val   { font-size: var(--sz-hero-val, clamp(28px, 9vw, 38px)); }
+#hero-row .hc-unit  { font-size: var(--sz-hero-lbl, var(--fs-md)); }
+#tele-row .tc-title { font-size: var(--sz-m1-top, var(--fs-sm)); }
+#tele-row .tc-main  { font-size: var(--sz-m1-mid, clamp(22px, 7vw, 32px)); }
+#tele-row .tc-unit  { font-size: var(--sz-m1-bot, var(--fs-sm)); }
+
+/* Two stacked tile rows: temperatures and power above, currents below. */
+#tele-area { display: flex; flex-direction: column; gap: var(--gap); }
+/* Drive-mode quick toggles under the motor tiles: four equal-width buttons on one row. */
+/* No margin-top: #fold-inner already spaces its children by --gap, so an extra margin would
+   double the distance to the motor-mode row above. */
+#drive-quick { display: flex; gap: var(--gap); container-type: inline-size; }
+#drive-quick .dq-btn {
+  flex: 1 1 0; min-width: 0; padding: 8px 1px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); color: var(--label);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1.1; cursor: pointer;
+  white-space: nowrap;
+  /* Sized from the row's own width, not in fixed px: fitFold() lays the fold out at
+     100/scale percent width, so a fixed size would grow relative to the buttons whenever the
+     fold scales up and would cut "Kickstart" off. cqi keeps the ratio constant at any scale.
+     The plain px line above stays as the fallback if container units are unavailable. */
+  font-size: var(--sz-qbtn, clamp(6px, 2.8cqi, 9px));
+  /* Allow long localized labels to wrap at the soft hyphen (U+00AD) in the text instead of
+     overflowing the button at large font sizes; overflow-wrap breaks a word with no soft hyphen. */
+  white-space: normal; overflow-wrap: break-word; hyphens: manual;
+  -webkit-tap-highlight-color: transparent;
+}
+#drive-quick .dq-btn:active { opacity: .7; }
+/* Accepted/on state (lock engaged, TCS on, cruise on): reflectDriveQuick() sets .active from the
+   live 0x70/0x90 read-back each tick, so paint it in the accent fill like the .seg toggles do. This
+   is the STATE class and is deliberately distinct from the :active press pseudo-class above. */
+#drive-quick .dq-btn.active { background: var(--btnfill); color: #0A0C10; border-color: var(--btnfill); }
+/* Cruise while the scooter is locked: the firmware refuses the write, so mark it as unavailable. */
+#drive-quick .dq-btn.dq-locked { opacity: .45; }
+#drive-quick.dq-disabled { opacity: .4; filter: grayscale(1); }
+
+/* ── All values ──────────────────────────────────────────────── */
+/* #all-values takes the shared card surface defined with #data-grid. */
+.av-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; border-bottom: 1px solid var(--border); gap: 8px;
+}
+.av-row:last-child { border-bottom: none; }
+.av-label { color: var(--label); font-size: var(--sz-av-lbl, var(--fs-base)); flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.av-val { font-weight: var(--fw-semibold); font-size: var(--sz-av-val, var(--fs-lg)); color: var(--value); font-variant-numeric: tabular-nums; text-align: right; flex: 0 0 auto; white-space: nowrap; }
+/* Subtle circular "?" info button per row; opens a shared explanation popup (event-delegated). */
+.av-help {
+  flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid var(--label); background: transparent; color: var(--label);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.av-help:hover, .av-help:active { background: var(--border); color: var(--text); }
+
+/* Same subtle circular "?" as .av-help, reused on every settings row (app + controller + per-gear).
+   Sits before the control so tapping it never toggles/edits the control. */
+.set-help {
+  flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid var(--label); background: transparent; color: var(--label);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.set-help:hover, .set-help:active { background: var(--border); color: var(--text); }
+
+/* Collapsible bound-scooter (account id) block: one toggle button + a "?" beside it,
+   the controls live in a body that is hidden until the button is tapped. */
+.account-head { display: flex; align-items: center; gap: 8px; }
+.account-head .account-toggle {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.account-chev { display: inline-block; font-size: var(--fs-xs); transition: transform .2s; }
+.account-toggle[aria-expanded="true"] .account-chev { transform: rotate(90deg); }
+.account-body[hidden] { display: none; }
+.account-body { margin-top: 10px; }
+.account-sub-head { display: flex; align-items: center; gap: 8px; }
+.account-sub-head .settings-group-title { margin-bottom: 0; }
+
+/* ── Modal popups ───────────────────────────────────────────
+   One theme-aware shell for the all-values help, the version info and the what-is-new
+   modal; each keeps only its own headings and paragraphs below. */
+#avhelp-overlay,
+#verinfo-overlay,
+#disclaimer-overlay,
+#whatsnew-overlay {
+  position: fixed; inset: 0; z-index: 210;
+  background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+#avhelp-overlay.open,
+#verinfo-overlay.open,
+#disclaimer-overlay.open,
+#whatsnew-overlay.open { opacity: 1; pointer-events: all; }
+#avhelp-box,
+#verinfo-box,
+#disclaimer-box,
+#whatsnew-box {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 22px;
+  width: min(340px, 90vw); max-height: 80vh; overflow-y: auto; text-align: left;
+}
+#avhelp-close,
+#verinfo-close,
+#disclaimer-accept,
+#disclaimer-close,
+#whatsnew-close {
+  width: 100%; padding: 12px; border-radius: 9px; border: none;
+  font-size: var(--fs-base); font-weight: var(--fw-bold); cursor: pointer;
+  background: var(--border); color: var(--text);
+}
+#avhelp-box h3 { font-size: var(--fs-xl); font-weight: var(--fw-bold); margin-bottom: 10px; color: var(--text); }
+#avhelp-box p { font-size: var(--fs-md); line-height: 1.5; color: var(--label); margin-bottom: 18px; white-space: pre-line; }
+#verinfo-box h3,
+#disclaimer-box h3,
+#whatsnew-box h3 { font-size: var(--fs-xl); font-weight: var(--fw-bold); margin-bottom: 12px; color: var(--text); }
+#disclaimer-box p { font-size: var(--fs-md); line-height: 1.5; color: var(--label); margin-bottom: 12px; }
+#disclaimer-list { margin: 0 0 16px; padding-left: 18px; display: grid; gap: 8px; }
+#disclaimer-list li { color: var(--label); font-size: var(--fs-md); line-height: 1.5; }
+#disclaimer-list li b { color: var(--danger); }
+#disclaimer-consent-wrap { margin: 0 0 14px; color: var(--text); }
+#verinfo-box .verinfo-ver,
+#whatsnew-box .verinfo-ver {
+  font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--text); margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#verinfo-box p { font-size: var(--fs-md); line-height: 1.5; color: var(--label); margin-bottom: 14px; }
+#verinfo-box .verinfo-muted { opacity: .75; font-style: italic; }
+#verinfo-box .verinfo-origin {
+  font-size: var(--fs-sm); line-height: 1.5; color: var(--label);
+  border-top: 1px solid var(--border); padding-top: 12px;
+}
+
+/* ── Routes button + sub-page ──────────────────────────────── */
+#btn-open-routes {
+  width: 100%; padding: 14px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text); font-size: var(--fs-base); font-weight: var(--fw-semibold);
+  border-radius: var(--radius); cursor: pointer; text-align: center;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  -webkit-tap-highlight-color: transparent;
+}
+#btn-open-routes:active { background: var(--border); }
+#routes-count-badge {
+  min-width: 20px; padding: 1px 7px; border-radius: 10px;
+  background: var(--btnfill); color: #0A0C10; font-size: var(--fs-xs); font-weight: var(--fw-bold);
+}
+#routes-count-badge:empty { display: none; }
+/* The routes list scrolls inside #routes-list, so this scroller stays clipped. */
+#routes-scroller {
+  flex: 1; min-height: 0; overflow: hidden; padding: var(--gap);
+  padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: var(--gap);
+}
+#btn-connect.connected { color: var(--good); }
+#ble-dot { pointer-events: none; }
+/* Default button look: a bare <button> is a standard full-width action button, so a new
+   button inherits the design instead of needing its own CSS. Structural/icon buttons opt
+   out via their own class (higher specificity wins) with the inline neutralisers noted. */
+button {
+  width: 100%; padding: 12px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font-family: inherit;
+  font-size: var(--fs-base); font-weight: var(--fw-semibold);
+  border-radius: 9px; cursor: pointer; text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The settings action button. .settings-btn is the reusable form; the id list is the same
+   declaration for the buttons that predate the class. New buttons take the class. */
+.settings-btn,
+#btn-scooter-settings, #btn-connect-scooter, #btn-export-logs, #btn-error-reports, #btn-navigation, #btn-info, #btn-battery, #btn-whatsnew, #btn-version-info {
+  width: 100%; padding: 12px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font-size: var(--fs-base); font-weight: var(--fw-semibold);
+  border-radius: 9px; cursor: pointer; text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Stacked buttons in the account card need breathing room so they do not look cramped. */
+.account-body .settings-btn { margin-top: 10px; }
+.settings-btn:active,
+#btn-scooter-settings:active, #btn-connect-scooter:active, #btn-export-logs:active, #btn-error-reports:active, #btn-navigation:active, #btn-info:active, #btn-battery:active, #btn-whatsnew:active, #btn-version-info:active { background: var(--border); }
+/* #btn-stream-start (good fill) + #btn-stream-stop (neutral) are styled by the shared action-button base. */
+#stream-url { color: var(--text); background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px; font-family: monospace; }
+
+/* ── Sub-pages ──────────────────────────────────────────────
+   Every sub-page is the same full-screen sheet that slides in from the right, so one shell
+   carries all of them. #routes-scroller keeps its own block: it clips instead of scrolling. */
+#routes-page, #streaming-page,
+#connect-page, #scooter-page, #error-reports-page, #info-page, #battery-page, #firmware-page, #patcher-page, #display-page, #settings-sheet {
+  position: fixed; inset: 0; z-index: 120; background: var(--bg);
+  display: flex; flex-direction: column;
+  transform: translateX(100%); transition: transform .28s cubic-bezier(.4,0,.2,1);
+}
+/* Settings sits one step below the sub-pages so every sub-page (incl. #routes-page, which is
+   earlier in the DOM) opens on top of the open Settings sheet and back returns to it. */
+#settings-sheet { z-index: 119; }
+#routes-page.open, #streaming-page.open,
+#connect-page.open, #scooter-page.open, #error-reports-page.open, #info-page.open, #battery-page.open, #firmware-page.open, #patcher-page.open, #display-page.open, #settings-sheet.open { transform: translateX(0); }
+#streaming-scroller,
+#connect-scroller, #scooter-scroller, #error-reports-scroller, #info-scroller, #battery-scroller, #firmware-scroller, #patcher-scroller, #display-scroller {
+  flex: 1; min-height: 0; overflow-y: auto; padding: var(--gap);
+  display: flex; flex-direction: column; gap: 4px;
+  padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px) + 12px);
+}
+/* children must NOT shrink, otherwise the flex column squashes instead of scrolling */
+#routes-scroller > *, #streaming-scroller > *,
+#connect-scroller > *, #scooter-scroller > *, #error-reports-scroller > *, #info-scroller > *, #battery-scroller > *, #firmware-scroller > *, #patcher-scroller > *, #display-scroller > * { flex-shrink: 0; }
+
+/* ── Battery Info page ── */
+.bat-health {
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 4px;
+  font-size: var(--fs-sm); line-height: 1.5;
+}
+.bat-health.ok { border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.bat-health.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.bat-health .bat-health-title { font-weight: var(--fw-semibold); margin-bottom: 4px; }
+.bat-health.ok .bat-health-title { color: var(--good); }
+.bat-health.bad .bat-health-title { color: var(--danger); }
+.bat-health ul { margin: 4px 0 0; padding-left: 18px; }
+.cell-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+
+/* Firmware warning box (reused by the speed-release card) */
+.fw-warn {
+  border: 1px solid var(--danger); border-radius: 10px; padding: 10px 12px; margin-bottom: 4px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent); font-size: var(--fs-sm); line-height: 1.5;
+}
+.fw-warn b { color: var(--danger); }
+/* Patcher guide accordion */
+details.guide-acc {
+  border: 1px solid var(--border); border-radius: 10px;
+  margin-bottom: 4px; overflow: hidden;
+}
+details.guide-acc summary {
+  padding: 10px 12px; font-size: var(--fs-sm); font-weight: var(--fw-medium);
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px;
+  color: var(--label); user-select: none;
+}
+details.guide-acc summary::-webkit-details-marker { display: none; }
+details.guide-acc summary::before {
+  content: '▶'; font-size: 9px; transition: transform .2s; flex-shrink: 0;
+}
+details.guide-acc[open] summary::before { transform: rotate(90deg); }
+details.guide-acc .guide-body {
+  padding: 0 12px 10px; font-size: var(--fs-sm); line-height: 1.6; color: var(--text);
+}
+details.guide-acc .guide-body b { color: var(--text); font-weight: var(--fw-bold); }
+details.guide-acc .guide-step {
+  display: flex; gap: 8px; margin-bottom: 8px;
+}
+details.guide-acc .guide-step-num {
+  flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  font-size: var(--fs-xs); font-weight: var(--fw-bold);
+  display: flex; align-items: center; justify-content: center; margin-top: 1px;
+}
+details.guide-acc .guide-step-text { flex: 1; }
+details.guide-acc .guide-hint {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+  color: var(--label); font-size: var(--fs-xs); line-height: 1.5;
+}
+.fw-danger {
+  border: 1px solid var(--danger); border-radius: 10px; padding: 10px 12px; margin-bottom: 4px;
+  background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger);
+  font-size: var(--fs-sm); line-height: 1.5; font-weight: 700;
+}
+/* ── Action buttons (shared base) ────────────────────────────
+   ONE base for every full-tap "action" button: firmware pick/start/cancel, connect
+   scan/disconnect, streaming start/stop plus the per-gear/settings Save. It holds the shared look
+   (12px pad, 9px radius, hairline border, base/bold type, transparent tap highlight); the thin
+   variants below add only the colour + width differences (neutral / primary-fill / good-fill /
+   danger-outline). */
+#btn-patcher-run, #btn-fw-file, #btn-fw-start, #btn-fw-cancel,
+#btn-scan, #btn-disconnect,
+#btn-stream-start, #btn-stream-stop,
+.gs-save-btn {
+  padding: 12px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--bg); color: var(--text);
+  font-size: var(--fs-base); font-weight: var(--fw-bold);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+/* Full-width action buttons (firmware / save); scan + stream sit in a flex row. */
+#btn-patcher-run, #btn-fw-file, #btn-fw-start, #btn-fw-cancel, .gs-save-btn { width: 100%; }
+#btn-patcher-run, #btn-fw-file, #btn-fw-start, #btn-fw-cancel { text-align: center; }
+/* Variant: primary fill (also the selected motor-mode button and the accept button of the
+   disclaimer, the one modal button that grants something rather than dismissing). */
+#btn-fw-start, #btn-patcher-run, #btn-scan, .gs-save-btn, #disclaimer-accept,
+/* Variant: good fill (start streaming, Smart on). Must stay after the primary fill: the Smart
+   button carries .mq-btn and .mq-smart at equal specificity, so the later rule decides. */
+#btn-stream-start,
+/* Variant: neutral card (firmware file pick) */
+#btn-fw-file { background: var(--card); color: var(--text); }
+/* Variant: danger outline (cancel / disconnect) */
+#btn-fw-cancel, #btn-disconnect { background: var(--bg); color: var(--danger); border-color: var(--danger); }
+/* Disabled (firmware start, disclaimer accept before the box is ticked) */
+#btn-fw-start:disabled, #btn-patcher-run:disabled,
+#disclaimer-accept:disabled { background: var(--border); color: var(--label); border-color: var(--border); cursor: default; }
+/* Pressed (streaming fades a touch lighter) */
+#btn-patcher-run:active, #btn-fw-file:active, #btn-fw-start:active, #btn-fw-cancel:active,
+#btn-scan:active, #btn-disconnect:active, .gs-save-btn:active { opacity: .75; }
+#btn-stream-start:active, #btn-stream-stop:active { opacity: .7; }
+
+/* Firmware update: URL field, picked-file summary, progress bar and flash log */
+#fw-url {
+  width: 100%; margin: 8px 0 4px; padding: 10px 12px; box-sizing: border-box;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--card); color: var(--text);
+  font-size: var(--fs-md); font-family: monospace;
+}
+#fw-fileinfo { font-size: var(--fs-sm); line-height: 1.6; margin-top: 8px; }
+#fw-fileinfo .fw-row { display: flex; justify-content: space-between; gap: 10px; }
+#fw-fileinfo .fw-k { color: var(--label); flex-shrink: 0; white-space: nowrap; }
+#fw-fileinfo .fw-row > span:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.fw-verdict { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.fw-verdict.ok  { background: color-mix(in srgb, var(--ble) 16%, transparent); color: var(--ble); }
+.fw-verdict.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.fw-badge { display: inline-block; min-width: 16px; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+.fw-badge.ok { background: color-mix(in srgb, var(--ble) 22%, transparent); color: var(--ble); }
+.fw-badge.warn { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); }
+#fw-consent-wrap { margin: 4px 0 0; }
+.fw-bar { height: 12px; border-radius: 999px; background: var(--border); overflow: hidden; }
+#fw-bar-fill { height: 100%; width: 0; background: var(--ble); transition: width .25s ease; }
+#fw-progress-text { font-size: var(--fs-md); font-weight: var(--fw-semibold); text-align: center; margin: 6px 0; font-variant-numeric: tabular-nums; }
+#fw-phase { font-size: var(--fs-sm); color: var(--label); text-align: center; }
+#fw-log {
+  margin-top: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--card); color: var(--label); font-family: monospace; font-size: var(--fs-xs);
+  line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 180px; overflow-y: auto;
+}
+
+/* Error report rows */
+.err-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 11px 12px; margin-bottom: 8px;
+}
+.err-item.sev-fault { border-color: var(--danger); }
+.err-item.sev-warn { border-color: var(--warn); }
+.err-item.sev-info { border-color: var(--border); }
+.err-item .err-dot {
+  width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex-shrink: 0;
+  background: var(--label);
+}
+.err-item.sev-fault .err-dot { background: var(--danger); }
+.err-item.sev-warn .err-dot { background: var(--warn); }
+.err-item .err-body { flex: 1; min-width: 0; }
+.err-item .err-title { font-size: var(--fs-base); font-weight: var(--fw-semibold); color: var(--text); }
+.err-item .err-sub { font-size: var(--fs-sm); color: var(--label); margin-top: 2px; }
+#err-empty {
+  text-align: center; color: var(--good); font-size: var(--fs-base); font-weight: var(--fw-semibold);
+  padding: 28px 12px;
+}
+
+/* Topbar logo - enlarged / prominent on the main dashboard (app name removed from header).
+   max-width:100% lets it use only the width left over by the pinned icon group and scale
+   down when that is tight; object-fit:contain keeps the aspect ratio (no horizontal squish)
+   when the width is clamped below the 44px-tall intrinsic size. SVG text stays 29/21. */
+.tb-logo { height: 44px; width: auto; max-width: 100%; object-fit: contain; display: block; }
+
+/* Connection state + scan list */
+.conn-state {
+  padding: 12px 14px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--card); margin-bottom: 10px; font-size: var(--fs-md);
+}
+.conn-state b { color: var(--good); }
+/* Hint shown when connected but the report stream never armed and no account id is stored. */
+.conn-hint {
+  padding: 12px 14px; border-radius: 9px; border: 1px solid var(--warn);
+  border-left-width: 4px; background: var(--card); margin-bottom: 10px;
+  font-size: var(--fs-md); display: flex; flex-direction: column; gap: 10px;
+}
+.conn-hint-txt b { color: var(--warn); }
+.conn-hint button { align-self: flex-start; }
+/* #btn-scan (primary fill) + #btn-disconnect (danger outline) are styled by the shared action-button base. */
+.scan-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--card); margin-bottom: 8px; cursor: pointer; gap: 8px;
+}
+.scan-item:active { background: var(--border); }
+.scan-name { font-size: var(--fs-base); font-weight: var(--fw-semibold); }
+.scan-addr { font-size: var(--fs-xs); color: var(--label); margin-top: 2px; font-family: monospace; }
+.scan-rssi { font-size: var(--fs-sm); color: var(--gps); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Segmented control (motor mode / cruise) */
+.seg {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  border: 1px solid var(--border); border-radius: 9px; overflow: hidden;
+}
+.seg button {
+  padding: 9px 6px; border: none; border-radius: 0; background: var(--bg);
+  color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer;
+  border-right: 1px solid var(--border);
+  -webkit-tap-highlight-color: transparent;
+}
+.seg button:last-child { border-right: none; }
+.seg button.active { background: var(--btnfill); color: #0A0C10; }
+/* Locked scooter: cruise cannot be set, so grey the control out instead of taking a write the
+   controller would discard. Matches .set-ctrl:disabled. */
+.seg.seg-disabled { opacity: 0.55; }
+.seg.seg-disabled button { cursor: default; }
+
+/* Scooter-settings numeric / select inputs */
+.set-ctrl {
+  width: 92px; flex: 0 0 auto; text-align: right;
+  padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font-size: var(--fs-md);
+}
+select.set-ctrl { text-align: left; -webkit-appearance: none; appearance: none; }
+.set-ctrl:disabled { opacity: 0.55; }
+
+/* .gs-save-btn (per-gear "Save gear" + global "Save settings"; primary fill, full width)
+   is styled by the shared action-button base above. */
+
+/* ── Small utilities (replace repeated inline styles; value-identical, layout-neutral) ── */
+/* Fixed-width spacer that balances the back arrow so the sub-page title stays centred. */
+.tb-spacer { width: 40px; }
+/* Spacing under a settings sub-label / button description (was inline margin:6px 0 10px). */
+.note-gap { margin: 6px 0 10px; }
+  /* Model line: shows the connected scooter's advertised NAVEE name. No per-model gating. */
+  #model-banner { padding: 8px 2px 2px; font-size: var(--fs-md); color: var(--label); }
+  #model-banner .model-line { margin-bottom: 4px; }
+  #model-name { font-weight: var(--fw-semibold); color: var(--text); }
+  #model-pick-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .model-pick-label { font-size: var(--fs-xs); color: var(--label); }
+  #model-select.set-ctrl { flex: 1; min-width: 0; max-width: 200px; font-size: var(--fs-xs); padding: 5px 8px; width: auto; }
+  #model-manual-note { display: none; font-size: var(--fs-xs); color: var(--accent); margin-top: 4px; }
+  .model-manual #model-manual-note { display: block; }
+
+  /* Draggable dashboard navigation banner (bottom, low profile). Fed by window.__onNav. */
+  #nav-banner { position: fixed; left: 8px; right: 8px; bottom: 12px; z-index: 950;
+    display: none; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius);
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0,0,0,.35); touch-action: none; user-select: none;
+    -webkit-user-select: none; cursor: grab; }
+  #nav-arrow { font-size: 24px; line-height: 1; color: #2FA0EB; flex: 0 0 auto; }
+  #nav-texts { flex: 1 1 auto; min-width: 0; }
+  #nav-turn { font-weight: var(--fw-semibold); font-size: var(--fs-base); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #nav-sub { font-size: var(--fs-xs); color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #nav-dist { font-weight: var(--fw-bold); font-size: var(--fs-xl); color: #2FA0EB; flex: 0 0 auto; }
+  #nav-end { flex: 0 0 auto; width: 28px; height: 28px; border: none; border-radius: 8px;
+    background: var(--danger); color: #fff; font-size: var(--fs-base); line-height: 28px; text-align: center;
+    cursor: pointer; padding: 0; }
+
+/* ── Ride banner ──────────────────────────────────────────────────────────── */
+/* Same floating, draggable shape as the nav banner, one layer below it so the two never fight
+   for the same spot. The script places it above the "Motors" heading the first time it shows. */
+  #ride-banner { position: fixed; left: 8px; right: 8px; top: 8px; z-index: 940;
+    display: none; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius);
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0,0,0,.35); touch-action: none; user-select: none;
+    -webkit-user-select: none; cursor: grab; }
+  #ride-banner.open { display: flex; }
+  #rb-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--danger); animation: rb-pulse 1.6s ease-in-out infinite; }
+  @keyframes rb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  #rb-texts { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+  #rb-dist { font-weight: var(--fw-bold); font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+  #rb-time { font-size: var(--fs-md); color: var(--label); font-variant-numeric: tabular-nums; }
+  #rb-stop { flex: 0 0 auto; border: 1px solid var(--danger); border-radius: 8px;
+    background: transparent; color: var(--danger); font-size: var(--fs-xs); font-weight: var(--fw-bold);
+    padding: 5px 9px; white-space: nowrap; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { #rb-dot { animation: none; } }
+
+/* ── Utilities that replace the former inline style attributes ────────────── */
+.is-hidden.is-hidden { display: none; }
+/* A tick box the rider has to set before a risky step: the disclaimer, the firmware page. */
+.consent-row {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: var(--fs-sm); line-height: 1.5; cursor: pointer;
+}
+.consent-row input { margin-top: 2px; flex: 0 0 auto; }
+.has-top-rule.has-top-rule { border-top: 1px solid var(--border); }
+.no-bottom-rule.no-bottom-rule { border-bottom: none; }
+.pt-4.pt-4 { padding-top: 4px; }
+.pt-6.pt-6 { padding-top: 6px; }
+.mt-8.mt-8 { margin-top: 8px; }
+.mt-10.mt-10 { margin-top: 10px; }
+.mt-12.mt-12 { margin-top: 12px; }
+.mt-14.mt-14 { margin-top: 14px; }
+.mb-6.mb-6 { margin-bottom: 6px; }
+.mb-8.mb-8 { margin-bottom: 8px; }
+.mb-10.mb-10 { margin-bottom: 10px; }
+.m-6-0-0.m-6-0-0 { margin: 6px 0 0; }
+.m-6-0-2.m-6-0-2 { margin: 6px 0 2px; }
+.m-8-0-0.m-8-0-0 { margin: 8px 0 0; }
+.m-10-0.m-10-0 { margin: 10px 0; }
+.m-10-0-6.m-10-0-6 { margin: 10px 0 6px; }
+.lh-15.lh-15 { line-height: 1.5; }
+.grow.grow { flex: 1; }
+.row-8.row-8 { display: flex; gap: 8px; }
+.row-center-6.row-center-6 { display: flex; align-items: center; gap: 6px; }
+.row-center-8.row-center-8 { display: flex; align-items: center; gap: 8px; }
+.col-stretch.col-stretch { flex-direction: column; align-items: stretch; gap: 8px; }
+.one-col.one-col { grid-template-columns: 1fr; }
+.span-all.span-all { grid-column: 1 / -1; }
+.icon-16.icon-16 { height: 16px; flex-shrink: 0; }
+.icon-inline.icon-inline { vertical-align: -2px; fill: currentColor; }
+.mono-break.mono-break { font-family: monospace; word-break: break-all; }
+.text-ble.text-ble { color: var(--ble); }
+.text-label.text-label { color: var(--label); }
+.note-md.note-md { color: var(--label); font-size: var(--fs-md); }
+.label-strong.label-strong { color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.footnote.footnote { margin-top: 16px; opacity: .55; font-size: var(--fs-sm); }
+.link-ble.link-ble { color: var(--ble); text-decoration: underline; cursor: pointer; }
+.ble-callout.ble-callout { border-color: var(--ble); background: color-mix(in srgb, var(--ble) 12%, transparent); }
+.text-input.text-input {
+  flex: 1; min-width: 0; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  font-family: monospace; font-size: var(--fs-md);
+}
+/* Debug banner: a compact pill in the normal flow, right under the topbar (not a full-width
+   fixed bar over the status/title bar). JS toggles display:block, so margin:auto centres it. */
+.debug-banner.debug-banner {
+  display: none; margin: 6px auto 8px; width: fit-content; max-width: 92%;
+  background: #c0392b; color: #fff; text-align: center; z-index: 20;
+  font-size: var(--fs-sm); font-weight: var(--fw-bold); padding: 3px 14px;
+  letter-spacing: .3px; border-radius: 999px;
+}
+
+/* ── Language switch and the what-is-new modal ─────────────────────────────── */
+.lang-switch { display: flex; gap: 4px; flex-shrink: 0; }
+.lang-switch button {
+  width: auto; padding: 5px 9px; border-radius: 7px; border: 1px solid var(--border);
+  min-width: 3em; text-align: center;
+  background: transparent; color: var(--label);
+  font-family: monospace; font-size: var(--fs-sm); font-weight: var(--fw-bold);
+  letter-spacing: .06em;
+}
+.lang-switch button[aria-pressed="true"] {
+  background: var(--text); border-color: var(--text); color: var(--bg);
+}
+.lang-switch button[aria-pressed="true"]::before { content: "✓ "; }
+#whatsnew-list { margin: 12px 0 16px; padding-left: 18px; display: grid; gap: 8px; }
+#whatsnew-list li { color: var(--label); font-size: var(--fs-md); line-height: 1.5; }
+#whatsnew-list li b { color: var(--text); }
+
+/* ── Display settings page ── */
+.color-ctrl {
+  flex: 0 0 auto; width: 56px; height: 32px; padding: 2px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+}
+.range-ctrl { width: 100%; accent-color: var(--btnfill); height: 28px; cursor: pointer; }
+
+/* ===== Universal theme/UI scaffold (ported from template) =====================
+   Blocks copied verbatim from the shared template (sf-lb-edition dashboard.css) so the
+   rebuilt universal telemetry.html DOM (motor-grid tiles, bottom-nav, theme manager, tile/
+   button-row + style editors, theme guide, per-cell battery) renders byte-identical across
+   apps. Only universal (manufacturer-neutral) rules are here; driver/model-specific selectors
+   are intentionally omitted. nv's own rules above are left unchanged. */
+
+/* ── Fold per-tile min-heights (style-editor tile heights; 0 = natural) ── */
+#speed-row { min-height: var(--tile-h-speed, 0px); }
+#hero-row  { min-height: var(--tile-h-hero, 0px); }
+#motor-row, #motor-row-2, #motor-row-3, #motor-row-4, #motor-row-5 { min-height: var(--tile-h-motors, 0px); }
+
+/* ── Live-values tile grid ── */
+/* Rows stack as per-row 3-col grids; a custom theme keeps this layout. */
+#motor-area { display: flex; flex-direction: column; gap: var(--gap); }
+/* Default only: applyDataSlots adds .lb-packed to #motor-area so the cells this app fills flow into ONE
+   shared row that wraps 3-up and centres a partial last row; a custom theme keeps its per-row grid. */
+#motor-area.lb-packed { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--gap); justify-content: center; align-content: start; }
+#motor-area.lb-packed > [id^="motor-row"] { display: contents; }
+#motor-area.lb-packed .motor-cell { flex: 0 1 calc((100% - 2 * var(--gap)) / 3); }
+/* Driver-rendered live-value cells (renderTelemetryCells) flow into one packed three-column grid;
+   presence-hidden cells drop out so the visible set packs and a partial last row centres. Same
+   contract in a theme's own #tele-fold, so the skin stays manufacturer-neutral. */
+#tele-fold {
+  display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--gap);
+  justify-content: center; align-content: start;
+}
+#tele-fold > .hero-cell, #tele-fold > .motor-cell {
+  flex: 0 1 calc((100% - 2 * var(--gap)) / 3);
+  overflow: hidden;
+}
+#tele-fold .hc-val { font-size: var(--sz-hero-val, clamp(22px, 6vw, 30px)); }
+#tele-fold .hc-val, #tele-fold .mc-main {
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#motor-area .motor-cell.slot-hidden { display: none; }
+#motor-area .row-hidden { display: none; }
+#motors-section.sect-hidden { display: none; }
+.motor-cell {
+  flex: 1; min-width: 0;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 10px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.mc-title { font-size: var(--sz-m1-top, var(--fs-sm)); font-weight: var(--fw-bold); color: var(--label); letter-spacing: .06em; overflow-wrap: anywhere; }
+.mc-main {
+  font-size: var(--sz-m1-mid, clamp(22px, 7vw, 30px)); font-weight: var(--fw-heavy); line-height: 1.05;
+  color: var(--value); font-variant-numeric: tabular-nums;
+}
+.mc-unit { font-size: var(--sz-m1-bot, var(--fs-sm)); font-weight: var(--fw-semibold); color: var(--label); }
+
+/* Default packed fold has no #motor-row wrappers - every tile falls on the base .mc-* rules above
+   (= row 1). renderTelemetryCells tags the visible motor cells by visual row (data-mrow 1..3), so the
+   "Tile row 2/3" font knobs reach rows 2 and 3 here too. Row 1 stays on the base rules. */
+#tele-fold .motor-cell[data-mrow="2"] .mc-title { font-size: var(--sz-m2-top, var(--fs-sm)); }
+#tele-fold .motor-cell[data-mrow="2"] .mc-main  { font-size: var(--sz-m2-mid, clamp(22px, 7vw, 30px)); }
+#tele-fold .motor-cell[data-mrow="2"] .mc-unit  { font-size: var(--sz-m2-bot, var(--fs-sm)); }
+#tele-fold .motor-cell[data-mrow="3"] .mc-title { font-size: var(--sz-m3-top, var(--fs-sm)); }
+#tele-fold .motor-cell[data-mrow="3"] .mc-main  { font-size: var(--sz-m3-mid, clamp(22px, 7vw, 30px)); }
+#tele-fold .motor-cell[data-mrow="3"] .mc-unit  { font-size: var(--sz-m3-bot, var(--fs-sm)); }
+
+#motor-row .mc-title { font-size: var(--sz-m1-top, var(--fs-sm)); }
+#motor-row .mc-main { font-size: var(--sz-m1-mid, clamp(22px, 7vw, 32px)); }
+#motor-row .mc-unit { font-size: var(--sz-m1-bot, var(--fs-sm)); }
+#motor-row-2 .mc-title { font-size: var(--sz-m2-top, var(--fs-sm)); }
+#motor-row-2 .mc-main { font-size: var(--sz-m2-mid, clamp(22px, 7vw, 32px)); }
+#motor-row-2 .mc-unit { font-size: var(--sz-m2-bot, var(--fs-sm)); }
+#motor-row-3 .mc-title { font-size: var(--sz-m3-top, var(--fs-sm)); }
+#motor-row-3 .mc-main { font-size: var(--sz-m3-mid, clamp(22px, 7vw, 32px)); }
+#motor-row-3 .mc-unit { font-size: var(--sz-m3-bot, var(--fs-sm)); }
+#current-val { color: var(--text); }
+
+/* ── Quick toggles (#quick-grid). Driver toggles `qg-disabled` when disconnected.
+   Buttons share the universal .dq-btn look. ── */
+#quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: auto; gap: var(--gap); container-type: inline-size; }
+#quick-grid .dq-btn {
+  flex: 1 1 0; min-width: 0; padding: 8px 1px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); color: var(--label);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1.1; cursor: pointer;
+  white-space: nowrap;
+  /* Sized from the row's own width, not in fixed px: fitFold() lays the fold out at
+     100/scale percent width, so a fixed size would grow relative to the buttons whenever the
+     fold scales up and would cut "Kickstart" off. cqi keeps the ratio constant at any scale.
+     The plain px line above stays as the fallback if container units are unavailable. */
+  font-size: var(--sz-qbtn, clamp(6px, 2.8cqi, 9px));
+  /* Allow long localized labels to wrap at the soft hyphen (U+00AD) in the text instead of
+     overflowing the button at large font sizes; overflow-wrap breaks a word with no soft hyphen. */
+  white-space: normal; overflow-wrap: break-word; hyphens: manual;
+  -webkit-tap-highlight-color: transparent;
+}
+#quick-grid .dq-btn:active { opacity: .7; }
+#quick-grid .dq-btn.active { background: var(--btnfill); color: #0A0C10; border-color: var(--btnfill); }
+#quick-grid .dq-btn.dq-locked { opacity: .45; }
+#quick-grid.qg-disabled { opacity: .4; filter: grayscale(1); }
+
+/* ── Bottom navigation bar + top banners ── */
+#bottombar {
+  display: none; /* shown by applyBottomNav() */
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+  height: 32px;
+  background: var(--card); border-top: 1px solid var(--border);
+  align-items: stretch;
+}
+.bb-btn { flex: 1; height: 32px; padding: 0; border: none; background: transparent; border-radius: 0; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+#bb-btn-left, #bb-btn-right { font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+body.bottom-nav-active #scroller { padding-bottom: 32px; }
+body.bottom-nav-active #btn-settings { display: none !important; }
+#topbanners { flex-shrink: 0; }
+
+/* ── Post-fold section wrappers + ride grid surface + std-tile pools ── */
+#sect-vehicle, #sect-ride, #sect-allvals { display: flex; flex-direction: column; gap: var(--gap); }
+#data-grid-ride {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+#std-tile-pool { display: none !important; }
+#std-tile-extras { padding: 0; }
+
+/* ── Theme + guide sub-page shells (slide-in from the right) + their scrollers ── */
+#theme-page, #guide-page, #start-page {
+  position: fixed; inset: 0; z-index: 120; background: var(--bg);
+  display: flex; flex-direction: column;
+  transform: translateX(100%); transition: transform .28s cubic-bezier(.4,0,.2,1);
+}
+#theme-page.open, #guide-page.open, #start-page.open { transform: translateX(0); }
+#settings-scroller, #theme-scroller, #guide-scroller, #start-scroller {
+  flex: 1; min-height: 0; overflow-y: auto; padding: var(--gap);
+  display: flex; flex-direction: column; gap: 4px;
+  padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px) + 12px);
+}
+#settings-scroller > *, #theme-scroller > *, #guide-scroller > *, #start-scroller > * { flex-shrink: 0; }
+#start-scroller { padding-left: calc(var(--gap) + 5px); padding-right: calc(var(--gap) + 5px); }
+#start-scroller .settings-group-title { margin-top: 18px; }
+#start-scroller p { line-height: 1.5; }
+/* Beginner's Guide decision-tree vocabulary (shared; brand content fills it; any depth). */
+#start-scroller .start-branch {
+  margin: 8px 0 0; padding: 8px 10px;
+  border-left: 3px solid var(--ble, var(--border)); border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+}
+#start-scroller .start-branch + .start-branch { margin-top: 6px; }
+#start-scroller .start-branch-cond { font-weight: var(--fw-semibold); color: var(--text); font-size: var(--fs-sm); }
+#start-scroller .start-branch-text { color: var(--label); font-size: var(--fs-sm); margin-top: 3px; }
+#start-scroller .start-note { margin-top: 8px; color: var(--label); font-size: var(--fs-xs); line-height: 1.5; }
+#start-scroller .start-cta { margin-top: 12px; }
+#start-scroller .start-risk { color: var(--warn); margin-top: 16px; }
+#theme-scroller { padding-left: calc(var(--gap) + 5px); padding-right: calc(var(--gap) + 5px); }
+
+/* ── Theme manager page ── */
+select.theme-sel {
+  appearance: none; -webkit-appearance: none;
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E") no-repeat right 8px center / 10px 6px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font-size: var(--fs-sm); font-family: inherit;
+  padding: 6px 28px 6px 10px; cursor: pointer; min-width: 100px;
+}
+.settings-btn-secondary { margin-top: 8px; } /* spacing only: stacked standard buttons (no look override) */
+.theme-list-toggle {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+}
+.theme-list-toggle-label { flex: 1; font-size: var(--fs-md); font-weight: 500; color: var(--text); }
+.theme-list-chevron { font-size: 10px; color: var(--label); transition: transform .15s; flex-shrink: 0; }
+.theme-list-toggle.open .theme-list-chevron { transform: rotate(90deg); }
+.theme-list-body { display: none; padding: 6px 0 0; }
+.theme-list-body.open { display: block; }
+.theme-row { display: flex; align-items: center; gap: 8px; padding: 10px 6px; }
+.theme-row-left { flex: 1; min-width: 0; }
+.theme-name { font-size: var(--fs-md); color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-active-badge {
+  display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .4px;
+  background: color-mix(in srgb, var(--good) 20%, transparent);
+  color: var(--good); border: 1px solid var(--good);
+  border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: middle;
+}
+.theme-version { font-size: 10px; color: var(--label); margin-left: 6px; vertical-align: middle; opacity: .8; }
+.theme-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.theme-row-actions button {
+  width: auto; padding: 5px 10px; font-size: var(--fs-sm);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card); color: var(--text);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.theme-row-actions button:active { opacity: .7; }
+.theme-row-actions .tm-btn-primary { background: var(--btnfill); color: #0A0C10; border-color: var(--btnfill); }
+.theme-row-actions .tm-btn-danger { color: var(--danger); border-color: var(--danger); }
+.theme-section-title {
+  font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: .08em;
+  padding: 14px 0 6px;
+}
+.theme-hint { font-size: 10px; color: var(--label); font-weight: normal; }
+
+/* ── Tile editor + button-row editor + style editor ── */
+#bb-shortcut-rows, #tile-editor, #btn-row-editor, #style-editor { display: none; }
+#tile-editor, #style-editor { padding: 0 0 4px; }
+.tile-editor-add-row { opacity: .85; }
+.tile-add-btn { padding: 2px 10px; font-size: var(--fs-sm); border-radius: var(--radius); background: var(--btnfill); color: var(--btntext); border: none; cursor: pointer; flex-shrink: 0; }
+.tile-remove-btn { padding: 2px 7px; font-size: var(--fs-sm); border-radius: var(--radius); background: transparent; color: var(--label); border: 1px solid var(--border); cursor: pointer; flex-shrink: 0; }
+.tile-source-sel { font-size: var(--fs-sm); background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px 4px; flex-shrink: 0; }
+.tile-editor-reset-btn { display: block; width: 100%; margin-top: 10px; padding: 8px; font-size: var(--fs-sm); font-weight: var(--fw-bold); border-radius: var(--radius); background: transparent; color: var(--label); border: 1px solid var(--border); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tile-editor-reset-btn:active { background: var(--border); }
+.tile-editor-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid var(--border);
+}
+.tile-toggle {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; flex-shrink: 0; cursor: pointer;
+  border: 2px solid #888; border-radius: 3px;
+  background: transparent; position: relative; vertical-align: middle;
+}
+.tile-toggle:checked { background: #4A90E2; border-color: #4A90E2; }
+.tile-toggle:checked::after {
+  content: ''; position: absolute;
+  left: 3px; top: -1px; width: 5px; height: 10px;
+  border: 2px solid #fff; border-top: none; border-left: none;
+  transform: rotate(45deg);
+}
+.tile-edit-lbl { flex: 1; font-size: var(--fs-sm); color: var(--text); }
+.tile-drag-handle { font-size: 20px; color: var(--label); padding: 0 6px; touch-action: none; user-select: none; cursor: grab; flex-shrink: 0; }
+.tile-mv {
+  padding: 2px 8px; font-size: 14px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text); border-radius: 5px;
+  cursor: pointer; flex-shrink: 0;
+}
+.tile-mv:disabled { opacity: .3; cursor: default; }
+.btn-slot-sel { flex: 1; }
+.btn-slot-del {
+  width: auto; flex-shrink: 0; background: none; border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--label); font-size: 14px;
+  padding: 2px 8px; cursor: pointer; line-height: 1;
+}
+.btn-slot-del:active { background: var(--border); }
+
+/* ── Drag: dashboard cells + tile/button-row editor rows ── */
+[data-cell-id].cell-drag-active { outline: 2px solid var(--value); opacity: .6; transform: scale(.94); z-index: 1; }
+[data-cell-id].cell-drop-target { outline: 2px dashed var(--value); }
+[data-tile-id].tile-drag-active { opacity: .45; outline: 2px dashed var(--value); outline-offset: -2px; filter: brightness(.7); }
+[data-tile-id].tile-drop-target { outline: 3px solid var(--value); outline-offset: -2px; opacity: .8; }
+.tile-editor-row.tile-drag-active { opacity: .5; }
+.tile-editor-row.tile-drop-above { border-top: 2px solid var(--value); }
+.tile-editor-row.tile-drop-below { border-bottom: 2px solid var(--value); }
+[data-btn-id].btn-drag-active { opacity: .55; outline: 2px dashed var(--value); outline-offset: -2px; }
+[data-btn-id].btn-drop-target { box-shadow: 0 0 0 2px var(--value); }
+[data-btn-id].btn-ghost-slot { opacity: .2; border: 2px dashed var(--clr-accent, #448aff); background: transparent; }
+[data-btn-id].btn-ghost-slot.btn-drop-target { opacity: .55; }
+
+/* ── Style editor rows ── */
+.style-editor-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 0; border-bottom: 1px solid var(--border); gap: 10px;
+}
+.style-var-lbl { font-size: var(--fs-sm); color: var(--text); flex: 1; }
+.style-var-color { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; background: var(--card); flex-shrink: 0; }
+.style-var-num {
+  width: 58px; background: var(--card); border: 1px solid var(--border);
+  color: var(--text); border-radius: 4px; padding: 4px 6px;
+  font-size: var(--fs-sm); text-align: right; flex-shrink: 0;
+}
+.style-var-unit { font-size: 11px; color: var(--label); margin-left: 2px; flex-shrink: 0; }
+.style-var-stepper { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.style-var-stepper .style-var-num { text-align: center; }
+.style-var-step {
+  width: 32px; height: 32px; flex-shrink: 0; background: var(--card);
+  border: 1px solid var(--border); color: var(--text); border-radius: 6px;
+  font-size: 18px; line-height: 1; cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.style-var-step:active { background: var(--border); }
+.style-var-range-wrap { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.style-var-range { width: 120px; accent-color: var(--btnfill); cursor: pointer; }
+.style-var-val { font-size: var(--fs-sm); color: var(--text-dim); min-width: 36px; text-align: right; }
+.style-reset-btn {
+  margin-top: 10px; padding: 7px 16px; font-size: var(--fs-sm);
+  border: 1px solid var(--border); background: var(--card); color: var(--text-dim);
+  border-radius: 7px; cursor: pointer;
+}
+
+/* ── Theme guide page ── */
+.guide-totop {
+  position: absolute; bottom: 24px; right: 16px;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--card); border: 1px solid var(--border); color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s ease;
+  z-index: 10; cursor: pointer;
+}
+.guide-totop--visible { opacity: 1; pointer-events: auto; }
+#guide-body {
+  padding: 4px 2px 24px;
+  font-size: var(--fs-base);
+  color: var(--text);
+  line-height: 1.55;
+}
+#guide-body h2 {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  color: var(--value);
+  margin: 20px 0 8px;
+  padding-top: 4px;
+}
+#guide-body h3 {
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  margin: 14px 0 6px;
+}
+#guide-body p { margin: 6px 0; }
+#guide-body ul, #guide-body ol { margin: 6px 0 6px 18px; padding: 0; }
+#guide-body li { margin: 3px 0; }
+#guide-body ul ul { margin-top: 2px; margin-bottom: 2px; }
+#guide-body code {
+  font-family: monospace;
+  font-size: var(--fs-sm);
+  background: var(--card);
+  border-radius: 4px;
+  padding: 1px 4px;
+  color: var(--value);
+}
+#guide-body pre {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  overflow-x: auto;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  border: 1px solid var(--border);
+}
+#guide-body pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text);
+  font-size: inherit;
+}
+#guide-body .tg-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: var(--fs-sm);
+}
+#guide-body .tg-table th {
+  text-align: left;
+  font-weight: var(--fw-semibold);
+  color: var(--label);
+  border-bottom: 1px solid var(--border);
+  padding: 5px 8px 5px 0;
+}
+#guide-body .tg-table td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  color: var(--text);
+}
+#guide-body .tg-table td:first-child { color: var(--value); }
+#guide-body .tg-table-keys td:first-child { white-space: nowrap; }
+#guide-body .tg-rule {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 18px 0;
+}
+#guide-body .tg-note {
+  font-size: var(--fs-sm);
+  color: var(--label);
+  background: var(--card);
+  border-left: 3px solid var(--value);
+  border-radius: 0 6px 6px 0;
+  padding: 6px 10px;
+  margin: 6px 0;
+}
+#guide-body .tg-toc {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: var(--fs-sm);
+}
+#guide-body .tg-toc-title {
+  font-weight: var(--fw-semibold);
+  color: var(--label);
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+}
+#guide-body .tg-toc ul { margin: 0; list-style: none; padding-left: 0; }
+#guide-body .tg-toc ul ul { padding-left: 14px; margin-top: 2px; }
+#guide-body .tg-toc a { color: var(--value); text-decoration: none; }
+#guide-body strong { font-weight: var(--fw-semibold); }
+html[lang="de"] #guide-body .tg-en { display: none; }
+html:not([lang="de"]) #guide-body .tg-de { display: none; }
+#guide-body .tg-ai-box {
+  background: var(--card);
+  border: 1px solid var(--value);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+#guide-body .tg-ai-box p { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text); }
+#guide-body .tg-ai-box .tg-ai-link {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ble);
+  text-decoration: underline;
+  cursor: pointer;
+  word-break: break-all;
+  padding: 4px 0;
+}
+
+/* ── Battery per-cell tiles ── */
+.cell-tile {
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; background: var(--card);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.cell-tile .cell-name { font-size: var(--fs-sm); color: var(--label); }
+.cell-tile .cell-volt { font-size: var(--fs-md); font-weight: var(--fw-semibold); font-family: monospace; }
+.cell-tile.cell-full .cell-volt { color: var(--good); }
+.cell-tile.cell-mid  .cell-volt { color: var(--warn); }
+.cell-tile.cell-low  .cell-volt { color: var(--danger); }
+.cell-tile.cell-bal { border-color: var(--ble); }
+.cell-tile .cell-bal-tag { font-size: var(--fs-sm); color: var(--ble); }
+
+/* ── Tile/button transparency binding (style-editor alpha sliders; default alpha=1 = solid,
+   so rendering is identical until a theme/slider changes it). Cascade partner for the tile
+   surfaces + #quick-grid buttons ported above. ── */
+.speed-drum, .hero-cell, .motor-cell,
+#data-grid, #actions-section, #all-values, #data-grid-ride {
+  background: rgb(from var(--card) r g b / var(--tile-alpha, 1));
+}
+#quick-grid .dq-btn {
+  background: rgb(from var(--card) r g b / var(--btn-alpha, 1));
+}
+
+/* ── Circuit Edition card ── */
+#ce-card{margin:12px 12px 4px;padding:18px;border-radius:22px;background:linear-gradient(160deg,#1b1f27,#0e1116);color:#f4f6fa;box-shadow:0 10px 30px rgba(0,0,0,.35);font-family:inherit}
+html[data-theme="light"] #ce-card{background:linear-gradient(160deg,#ffffff,#eef1f6);color:#10141a;box-shadow:0 8px 24px rgba(20,30,50,.12)}
+.ce-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ce-kicker{font-size:11px;letter-spacing:.14em;opacity:.55;font-weight:700}
+.ce-state{font-size:24px;font-weight:800;margin-top:4px;line-height:1.1}
+.ce-sub{font-size:13px;opacity:.7;margin-top:4px;line-height:1.35}
+.ce-speed{text-align:right;font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.ce-speed small{display:block;font-size:11px;font-weight:600;opacity:.55;margin-top:2px}
+.ce-toggle{position:relative;display:block;width:100%;height:72px;margin:18px 0 6px;border:0;border-radius:36px;background:#2a3140;cursor:pointer;transition:background .25s;-webkit-tap-highlight-color:transparent}
+html[data-theme="light"] .ce-toggle{background:#d9dee8}
+.ce-toggle[aria-pressed="true"]{background:#E8412C}
+.ce-toggle:disabled{opacity:.4;cursor:not-allowed}
+.ce-knob{position:absolute;top:6px;left:6px;width:calc(50% - 6px);height:60px;border-radius:30px;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.3);transition:transform .28s cubic-bezier(.3,1.4,.6,1)}
+.ce-toggle[aria-pressed="true"] .ce-knob{transform:translateX(100%)}
+.ce-lbl{position:absolute;top:0;height:72px;line-height:72px;width:50%;text-align:center;font-weight:800;font-size:15px;letter-spacing:.08em;z-index:1;transition:color .25s}
+.ce-lbl-l{left:0;color:#10141a}.ce-lbl-r{right:0;color:rgba(255,255,255,.75)}
+.ce-toggle[aria-pressed="true"] .ce-lbl-l{color:rgba(255,255,255,.8)}
+.ce-toggle[aria-pressed="true"] .ce-lbl-r{color:#E8412C}
+html[data-theme="light"] .ce-lbl-r{color:#4a5263}
+.ce-patch{display:block;width:100%;margin:16px 0 4px;padding:18px;border:0;border-radius:18px;background:#E8412C;color:#fff;font-size:17px;font-weight:800;cursor:pointer}
+.ce-group{margin-top:14px}
+.ce-glabel{font-size:12px;font-weight:700;opacity:.6;margin:12px 0 8px;text-transform:uppercase;letter-spacing:.08em}
+.ce-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ce-chip{flex:1 0 auto;min-width:56px;padding:12px 10px;border-radius:14px;border:1.5px solid rgba(255,255,255,.14);background:transparent;color:inherit;font-weight:800;font-size:15px;cursor:pointer;font-variant-numeric:tabular-nums}
+html[data-theme="light"] .ce-chip{border-color:rgba(0,0,0,.12)}
+.ce-chip.on{background:#E8412C;border-color:#E8412C;color:#fff}
+.ce-chip.hot{position:relative}
+.ce-chip.hot::after{content:"!";position:absolute;top:3px;right:7px;font-size:10px;opacity:.8}
+.ce-chip:disabled{opacity:.35;cursor:not-allowed}
+.ce-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.ce-stats div{background:rgba(255,255,255,.06);border-radius:14px;padding:10px;text-align:center}
+html[data-theme="light"] .ce-stats div{background:rgba(0,0,0,.04)}
+.ce-stats b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.ce-stats span{font-size:11px;opacity:.6}
+.ce-stats .warn{color:#ff8a3d}
+.ce-note{font-size:11px;opacity:.5;margin-top:12px;line-height:1.4}
